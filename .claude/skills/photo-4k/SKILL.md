@@ -87,6 +87,9 @@ upscayl-bin -i input.jpg -o out.png -n upscayl-standard-4x -m <models_dir> -w 38
 ## 注意事項
 
 - 第一次跑請先 `setup-upscayl.sh`，否則找不到二進位檔/模型。
-- 無 GPU 的環境會自動退回 CPU（較慢）；可用 `-g -1` 強制 CPU。
+- **需要 Vulkan**：引擎走 Vulkan。若出現 `vkCreateInstance failed` / `Invalid GPU Device`，表示沒有可用的 Vulkan 裝置。
+  - 有獨顯/內顯：安裝對應 GPU 驅動即可。
+  - 純 CPU / 無 GPU 環境：安裝軟體 Vulkan（Mesa lavapipe）即可跑（較慢），例如 Ubuntu：
+    `sudo apt-get install -y mesa-vulkan-drivers libvulkan1`（用 `vulkaninfo --summary` 確認出現 `llvmpipe` 裝置）。
 - 模型檔很大（單一模型約 33MB），不會進 git，由 setup 腳本另外下載。
 - `-w` 自訂寬度是 Upscayl 版二進位檔 (`upscayl-bin`) 的功能；若用上游原版 `realesrgan-ncnn-vulkan` 不支援 `-w`，請改用 `--no-4k` 走倍率模式。

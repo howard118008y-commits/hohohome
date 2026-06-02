@@ -48,30 +48,33 @@ dl() {  # dl <url> <out>
   fi
 }
 
-# ---- 平台關鍵字 ----
+# ---- 平台關鍵字（對應 release 資產檔名）----
 case "$(uname -s)" in
-  Linux*)  PLAT="ubuntu";;
+  Linux*)  PLAT="linux";;
   Darwin*) PLAT="macos";;
   MINGW*|MSYS*|CYGWIN*) PLAT="windows";;
-  *) PLAT="ubuntu";;
+  *) PLAT="linux";;
 esac
 
 install_binary() {
   echo "▶ 取得 upscayl-bin (平台關鍵字: $PLAT) ..."
-  local api="https://api.github.com/repos/$NCNN_REPO/releases/latest"
+  # 直接爬 releases 頁面找下載連結（不走 GitHub API，避免未授權限流 403）
   local asset_url
-  asset_url="$(python3 - "$PLAT" <<'PY'
-import json,sys,urllib.request
-plat=sys.argv[1]
+  asset_url="$(python3 - "$PLAT" "$NCNN_REPO" <<'PY'
+import re,sys,urllib.request
+plat,repo=sys.argv[1],sys.argv[2]
+UA={"User-Agent":"Mozilla/5.0"}
+def get(u): return urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=40)
 try:
-    req=urllib.request.Request("https://api.github.com/repos/upscayl/upscayl-ncnn/releases/latest",
-                               headers={"User-Agent":"setup-upscayl"})
-    d=json.load(urllib.request.urlopen(req,timeout=30))
-    for a in d.get("assets",[]):
-        if plat in a["name"].lower() and a["name"].lower().endswith((".zip",".tar.gz",".tar.xz")):
-            print(a["browser_download_url"]); break
+    tag=get(f"https://github.com/{repo}/releases/latest").geturl().rstrip("/").split("/")[-1]
+    html=get(f"https://github.com/{repo}/releases/expanded_assets/{tag}").read().decode("utf-8","ignore")
+    links=re.findall(rf'href="(/{repo}/releases/download/[^"]+)"',html)
+    for l in sorted(set(links)):
+        name=l.lower()
+        if plat in name and name.endswith((".zip",".tar.gz",".tar.xz")):
+            print("https://github.com"+l); break
 except Exception as e:
-    sys.stderr.write(f"API 查詢失敗: {e}\n")
+    sys.stderr.write(f"查詢 release 失敗: {e}\n")
 PY
 )"
   if [[ -z "$asset_url" ]]; then
