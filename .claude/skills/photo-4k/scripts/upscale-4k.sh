@@ -11,6 +11,7 @@
 #   upscale-4k.sh -n ultrasharp-4x photo.jpg out.png
 #   upscale-4k.sh -s 4 --no-4k photo.jpg out.png    # 固定 4 倍
 #   upscale-4k.sh ./photos ./photos_4k              # 批次
+#   upscale-4k.sh --face portrait.jpg out.png       # 人像模式(GFPGAN 修臉)
 #
 set -euo pipefail
 
@@ -21,6 +22,7 @@ FORMAT="png"
 TILE=""
 GPU=""
 TTA=""
+FACE=""
 
 err() { echo "錯誤: $*" >&2; exit 1; }
 
@@ -36,8 +38,9 @@ while [[ $# -gt 0 ]]; do
     -t|--tile)   TILE="$2"; shift 2;;
     -g|--gpu)    GPU="$2"; shift 2;;
     -x|--tta)    TTA="1"; shift;;
+    --face)      FACE="1"; shift;;
     -h|--help)
-      sed -n '3,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+      sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
     -*) err "未知選項: $1";;
     *)  POSITIONAL+=("$1"); shift;;
   esac
@@ -47,6 +50,13 @@ done
 INPUT="${POSITIONAL[0]}"
 OUTPUT="${POSITIONAL[1]}"
 [[ -e "$INPUT" ]] || err "找不到輸入: $INPUT"
+
+# 人像模式：委派給 GFPGAN 後端 (face-upscale.sh)
+if [[ -n "$FACE" ]]; then
+  FACE_ARGS=(-s "$SCALE")
+  if [[ -n "$WIDTH" ]]; then FACE_ARGS+=(-w "$WIDTH"); else FACE_ARGS+=(--no-4k); fi
+  exec "$(dirname "$0")/face-upscale.sh" "${FACE_ARGS[@]}" "$INPUT" "$OUTPUT"
+fi
 
 # ---- 找二進位檔 ----
 BIN="${UPSCAYL_BIN:-}"

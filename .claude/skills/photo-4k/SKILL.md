@@ -31,6 +31,17 @@ UPSCAYL_BIN="$(command -v upscayl-bin || echo ~/.cache/upscayl/bin/upscayl-bin)"
 
 > 若使用者本機已安裝 Upscayl 桌面版，二進位檔通常在 app 安裝目錄；可用 `UPSCAYL_BIN` 環境變數指定。
 
+### （選用）人像模式：GFPGAN 修臉
+
+若要處理有人臉的照片，安裝人像後端（獨立 Python venv，不影響上面的 ncnn 主流程）：
+
+```bash
+.claude/skills/photo-4k/scripts/setup-gfpgan.sh        # CPU 版（可攜、較慢）
+.claude/skills/photo-4k/scripts/setup-gfpgan.sh --gpu  # 有 NVIDIA GPU 時
+```
+
+它會建立 `~/.cache/upscayl/gfpgan-venv`，安裝 PyTorch + [GFPGAN](https://github.com/TencentARC/GFPGAN)（Apache-2.0）+ [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)（BSD-3），並自動下載權重。臉部用 GFPGAN 修復、背景用 Real-ESRGAN 放大。
+
 ## 使用方式
 
 主腳本：`.claude/skills/photo-4k/scripts/upscale-4k.sh`
@@ -47,6 +58,9 @@ UPSCAYL_BIN="$(command -v upscayl-bin || echo ~/.cache/upscayl/bin/upscayl-bin)"
 
 # 批次：整個資料夾
 .claude/skills/photo-4k/scripts/upscale-4k.sh ./photos ./photos_4k
+
+# 人像模式：臉部用 GFPGAN 修復（需先跑 setup-gfpgan.sh）
+.claude/skills/photo-4k/scripts/upscale-4k.sh --face portrait.jpg out.png
 ```
 
 ### 參數
@@ -61,6 +75,11 @@ UPSCAYL_BIN="$(command -v upscayl-bin || echo ~/.cache/upscayl/bin/upscayl-bin)"
 | `-t, --tile <n>` | tile 大小（記憶體不足時調小，如 100）| 自動 |
 | `-g, --gpu <id>` | GPU 編號（CPU 模式用 `-1`）| 自動 |
 | `-x` | TTA 模式（更慢、品質略好）| 關 |
+| `--face` | 人像模式：GFPGAN 修臉 + Real-ESRGAN 背景（需 `setup-gfpgan.sh`）| 關 |
+
+### 人像模式參數（`--face` 時）
+
+直接呼叫 `face-upscale.sh` 可用更多參數：`-v <1.4\|1.3>`（GFPGAN 版本）、`--weight <0-1>`（臉部保真權重，越高越貼近原臉，預設 0.5）、`-s`/`-w`/`--no-4k` 與主腳本相同。
 
 ### 可用模型
 
@@ -93,3 +112,4 @@ upscayl-bin -i input.jpg -o out.png -n upscayl-standard-4x -m <models_dir> -w 38
     `sudo apt-get install -y mesa-vulkan-drivers libvulkan1`（用 `vulkaninfo --summary` 確認出現 `llvmpipe` 裝置）。
 - 模型檔很大（單一模型約 33MB），不會進 git，由 setup 腳本另外下載。
 - `-w` 自訂寬度是 Upscayl 版二進位檔 (`upscayl-bin`) 的功能；若用上游原版 `realesrgan-ncnn-vulkan` 不支援 `-w`，請改用 `--no-4k` 走倍率模式。
+- **人像模式（`--face`）**：走獨立 Python venv（PyTorch），較重、首次會下載約 0.5GB 權重；CPU 可跑但慢（實測一張約 1 分鐘），有 GPU 快很多。GFPGAN 找不到人臉時只做背景放大。授權：GFPGAN=Apache-2.0、Real-ESRGAN=BSD-3（皆可商用）。
