@@ -14,9 +14,9 @@
 #
 set -euo pipefail
 
-VENV="$HOME/.cache/upscayl/gfpgan-venv"
-PY="$VENV/bin/python"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/_venv.sh"
+PY="$(upscayl_venv_path)/bin/python"
 
 SCALE=4; WIDTH=3840; VER=1.4; WEIGHT=0.5
 POS=()

@@ -56,10 +56,29 @@ case "$(uname -s)" in
   *) PLAT="linux";;
 esac
 
+# 用 git 協定列出 release tag，再組出資產下載網址。
+# 某些網路環境會擋掉 github.com 的 HTML 頁面與 api.github.com（皆回 403），
+# 但 git 協定與 /releases/download/ 直連仍可用，所以這是最穩的一條路。
+discover_asset_via_git() {
+  local tag
+  tag="$(git ls-remote --tags --refs "https://github.com/$NCNN_REPO.git" 2>/dev/null \
+        | sed 's#.*refs/tags/##' \
+        | grep -E '^[0-9]{8}-[0-9]{6}$' | sort | tail -1)"
+  [[ -n "$tag" ]] || return 1
+  echo "https://github.com/$NCNN_REPO/releases/download/$tag/upscayl-bin-$tag-$PLAT.zip"
+}
+
 install_binary() {
   echo "▶ 取得 upscayl-bin (平台關鍵字: $PLAT) ..."
-  # 直接爬 releases 頁面找下載連結（不走 GitHub API，避免未授權限流 403）
   local asset_url
+  # 首選：git ls-remote 推導（不依賴 HTML 頁面或 API）
+  asset_url="$(discover_asset_via_git || true)"
+  if [[ -n "$asset_url" ]]; then
+    echo "  由 git tag 推導出資產網址"
+  fi
+
+  # 備援：爬 releases 頁面（部分環境會 403）
+  if [[ -z "$asset_url" ]]; then
   asset_url="$(python3 - "$PLAT" "$NCNN_REPO" <<'PY'
 import re,sys,urllib.request
 plat,repo=sys.argv[1],sys.argv[2]
@@ -74,12 +93,14 @@ try:
         if plat in name and name.endswith((".zip",".tar.gz",".tar.xz")):
             print("https://github.com"+l); break
 except Exception as e:
-    sys.stderr.write(f"查詢 release 失敗: {e}\n")
+    sys.stderr.write(f"查詢 release 頁面失敗: {e}\n")
 PY
 )"
+  fi
+
   if [[ -z "$asset_url" ]]; then
     cat >&2 <<EOF
-⚠ 無法自動找到 $PLAT 的 release 資產（可能是 GitHub API 限流）。
+⚠ 無法自動找到 $PLAT 的 release 資產（網路政策可能擋住 github.com 頁面/API）。
   請手動到 https://github.com/$NCNN_REPO/releases 下載對應平台壓縮檔，
   解壓後把 upscayl-bin 放到: $BIN_DIR/
   或設定 UPSCAYL_BIN 環境變數指向你的 upscayl-bin。

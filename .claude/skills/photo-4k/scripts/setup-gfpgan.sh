@@ -10,23 +10,33 @@
 #   setup-gfpgan.sh --gpu    # CUDA 版 PyTorch（需 NVIDIA GPU）
 #
 set -euo pipefail
+source "$(cd "$(dirname "$0")" && pwd)/_venv.sh"
 
-VENV="$HOME/.cache/upscayl/gfpgan-venv"
+VENV="$(upscayl_venv_path)"
 GPU=0
 for a in "$@"; do case "$a" in --gpu) GPU=1;; -h|--help) sed -n '2,12p' "$0"|sed 's/^# \{0,1\}//'; exit 0;; esac; done
 
-echo "▶ 建立 venv: $VENV"
-python3 -m venv "$VENV"
 PY="$VENV/bin/python"
+if [[ -x "$PY" ]]; then
+  echo "▶ 沿用既有環境: $VENV"
+else
+  echo "▶ 建立 venv: $VENV"
+  python3 -m venv "$VENV"
+  PY="$VENV/bin/python"
+fi
 "$PY" -m pip install -q --upgrade pip wheel
 
-echo "▶ 安裝 PyTorch ($([ $GPU -eq 1 ] && echo CUDA || echo CPU)) ..."
-if [ $GPU -eq 1 ]; then
-  "$PY" -m pip install -q torch torchvision
+if ! "$PY" -c "import torch" >/dev/null 2>&1; then
+  echo "▶ 安裝 PyTorch ($([ $GPU -eq 1 ] && echo CUDA || echo CPU)) ..."
+  if [ $GPU -eq 1 ]; then
+    "$PY" -m pip install -q torch torchvision
+  else
+    # 優先用 PyTorch CPU 索引；若該站被網路政策封鎖(403)，退回 PyPI 的 wheel（CPU 亦可跑）
+    "$PY" -m pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu \
+      || { echo "  ⚠ CPU 索引不可用，改用 PyPI wheel"; "$PY" -m pip install -q torch torchvision; }
+  fi
 else
-  # 優先用 PyTorch CPU 索引；若該站被網路政策封鎖(403)，退回 PyPI 的 wheel（CPU 亦可跑）
-  "$PY" -m pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu \
-    || { echo "  ⚠ CPU 索引不可用，改用 PyPI wheel"; "$PY" -m pip install -q torch torchvision; }
+  echo "▶ PyTorch 已存在，略過"
 fi
 
 echo "▶ 安裝 gfpgan / realesrgan / 依賴 ..."

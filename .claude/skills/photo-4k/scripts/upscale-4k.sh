@@ -12,6 +12,7 @@
 #   upscale-4k.sh -s 4 --no-4k photo.jpg out.png    # 固定 4 倍
 #   upscale-4k.sh ./photos ./photos_4k              # 批次
 #   upscale-4k.sh --face portrait.jpg out.png       # 人像模式(GFPGAN 修臉)
+#   upscale-4k.sh --anime art.png out.png           # 動漫模式(waifu2x)
 #
 set -euo pipefail
 
@@ -23,6 +24,7 @@ TILE=""
 GPU=""
 TTA=""
 FACE=""
+ANIME=""
 
 err() { echo "錯誤: $*" >&2; exit 1; }
 
@@ -39,8 +41,9 @@ while [[ $# -gt 0 ]]; do
     -g|--gpu)    GPU="$2"; shift 2;;
     -x|--tta)    TTA="1"; shift;;
     --face)      FACE="1"; shift;;
+    --anime)     ANIME="1"; shift;;
     -h|--help)
-      sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+      sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
     -*) err "未知選項: $1";;
     *)  POSITIONAL+=("$1"); shift;;
   esac
@@ -51,11 +54,20 @@ INPUT="${POSITIONAL[0]}"
 OUTPUT="${POSITIONAL[1]}"
 [[ -e "$INPUT" ]] || err "找不到輸入: $INPUT"
 
+[[ -n "$FACE" && -n "$ANIME" ]] && err "--face 與 --anime 不能同時使用"
+
 # 人像模式：委派給 GFPGAN 後端 (face-upscale.sh)
 if [[ -n "$FACE" ]]; then
-  FACE_ARGS=(-s "$SCALE")
-  if [[ -n "$WIDTH" ]]; then FACE_ARGS+=(-w "$WIDTH"); else FACE_ARGS+=(--no-4k); fi
-  exec "$(dirname "$0")/face-upscale.sh" "${FACE_ARGS[@]}" "$INPUT" "$OUTPUT"
+  SUB_ARGS=(-s "$SCALE")
+  if [[ -n "$WIDTH" ]]; then SUB_ARGS+=(-w "$WIDTH"); else SUB_ARGS+=(--no-4k); fi
+  exec "$(dirname "$0")/face-upscale.sh" "${SUB_ARGS[@]}" "$INPUT" "$OUTPUT"
+fi
+
+# 動漫模式：委派給 waifu2x 後端 (anime-upscale.sh)
+if [[ -n "$ANIME" ]]; then
+  SUB_ARGS=(-s "$SCALE")
+  if [[ -n "$WIDTH" ]]; then SUB_ARGS+=(-w "$WIDTH"); else SUB_ARGS+=(--no-4k); fi
+  exec "$(dirname "$0")/anime-upscale.sh" "${SUB_ARGS[@]}" "$INPUT" "$OUTPUT"
 fi
 
 # ---- 找二進位檔 ----
